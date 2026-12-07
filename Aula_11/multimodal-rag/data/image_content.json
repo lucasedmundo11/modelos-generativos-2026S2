@@ -1,0 +1,134 @@
+[
+    {
+        "article_title": "Medium",
+        "section": "Main",
+        "image_path": "images/1*dmbNkD5D-u45r44go_cf0g.png",
+        "caption": "Pukistruchis"
+    },
+    {
+        "article_title": "Medium",
+        "section": "TDS Archive",
+        "image_path": "images/1*JEuS4KBdakUcjg9sC7Wo4A.png",
+        "caption": "TDS Archive"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Simple Implementation of OpenAI CLIP model: A Tutorial",
+        "image_path": "images/1*cWPsJvCosgsbySpVgTw9rQ.jpeg",
+        "caption": "Moein Shariatnia"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Final words",
+        "image_path": "images/1*cWPsJvCosgsbySpVgTw9rQ.jpeg",
+        "caption": "Moein Shariatnia"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Final words",
+        "image_path": "images/1*cWPsJvCosgsbySpVgTw9rQ.jpeg",
+        "caption": "Moein Shariatnia"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Written by Moein Shariatnia",
+        "image_path": "images/1*JEuS4KBdakUcjg9sC7Wo4A.png",
+        "caption": "TDS Archive"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Written by Moein Shariatnia",
+        "image_path": "images/1*JEuS4KBdakUcjg9sC7Wo4A.png",
+        "caption": "TDS Archive"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "image_path": "images/rosidi_multimodal_models_explained_11.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "What is Multimodal Learning?",
+        "image_path": "images/rosidi_multimodal_models_explained_9.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Combining Models",
+        "image_path": "images/rosidi_multimodal_models_explained_8.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Ensemble models",
+        "image_path": "images/rosidi_multimodal_models_explained_13.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Stacking",
+        "image_path": "images/rosidi_multimodal_models_explained_12.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Bagging",
+        "image_path": "images/rosidi_multimodal_models_explained_19.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Learning Techniques",
+        "image_path": "images/rosidi_multimodal_models_explained_15.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "image_path": "images/rosidi_multimodal_models_explained_3.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Sign Language Recognition",
+        "image_path": "images/rosidi_multimodal_models_explained_17.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "image_path": "images/rosidi_multimodal_models_explained_4.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "image_path": "images/rosidi_multimodal_models_explained_5.jpg",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Learning Challenges",
+        "image_path": "images/rosidi_multimodal_models_explained_1.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Movie Rating",
+        "image_path": "images/rosidi_multimodal_models_explained_10.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Audio-Visual Speech Recognition",
+        "image_path": "images/rosidi_multimodal_models_explained_6.png",
+        "caption": "Multimodal Models Explained"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Dall-E",
+        "image_path": "images/rosidi_multimodal_models_explained_7.jpg",
+        "caption": "An oil painting of pandas meditating in Tibet"
+    }
+]

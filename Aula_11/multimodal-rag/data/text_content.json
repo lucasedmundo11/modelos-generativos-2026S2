@@ -1,0 +1,767 @@
+[
+    {
+        "article_title": "Medium",
+        "section": "TDS Archive",
+        "text": "IntroductionWhat does CLIP do? Why is it fun?Getting StartedDatasetImage EncoderText EncoderProjection HeadCLIP ModelTrainGetting Image EmbeddingsFinding MatchesFinal words"
+    },
+    {
+        "article_title": "Medium",
+        "section": "TDS Archive",
+        "text": "An archive of data science, data analytics, data engineering, machine learning, and artificial intelligence writing from the former Towards Data Science Medium publication."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Introduction",
+        "text": "It was in January of 2021 that OpenAI announced two new models: DALL-E and CLIP, both multi-modality models connecting texts and images in some way. In this article we are going to implement CLIP model from scratch in PyTorch. OpenAI has open-sourced some of the code relating to CLIP model but I found it intimidating and it was far from something short and simple. I also came across a good tutorial inspired by CLIP model on Keras code examples and I translated some parts of it into PyTorch to build this tutorial totally with our beloved PyTorch!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Introduction",
+        "text": "I’ve made all the code available as a notebook on Google Colab and Kaggle and I’ve also put it on my GitHub."
+    },
+    {
+        "article_title": "Medium",
+        "section": "What does CLIP do? Why is it fun?",
+        "text": "In Learning Transferable Visual Models From Natural Language Supervision paper, OpenAI introduces their new model which is called CLIP, for Contrastive Language-Image Pre-training. In a nutshell, this model learns the relationship between a whole sentence and the image it describes; in a sense that when the model is trained, given an input sentence it will be able to retrieve the most related images corresponding to that sentence. The important thing here is that it is trained on full sentences instead of single classes like car, dog, etc. The intuition is that when trained on whole sentences, the model can learn a lot more things and finds some pattern between images and texts."
+    },
+    {
+        "article_title": "Medium",
+        "section": "What does CLIP do? Why is it fun?",
+        "text": "They also show that when this model is trained on a huge dataset of images and their corresponding texts, it can also act as a classifier too. I encourage you to study the paper to learn more about this exciting model and their astonishing results on benchmarking datasets . To mention just one, CLIP model trained with this strategy classifies ImageNet better than those SOTA models trained on the ImageNet itself optimized for the only task of classification!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "What does CLIP do? Why is it fun?",
+        "text": "As a teaser (!), let’s see what the final model that we will build in this article from scratch is capable of: given a query like “a boy jumping with skateboard” or “a girl jumping from swing”, the model will retrieve the most relevant images:"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Getting Started",
+        "text": "Okay. Let’s go straight to its PyTorch implementation. First of all, we need a dataset containing images and some text describing them. Frankly, there are lots of them available online. We are going to use Flickr 8k dataset (you can use 30k version which is bigger and the final model will be perform better) which is mostly used for Image Captioning task. But, there is no limitation and we can use it to train CLIP model as well."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Getting Started",
+        "text": "If you are using the Kaggle notebook that I’ve written, you do not need to download anything! The data is already there in ../input."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Getting Started",
+        "text": "But if you are using Colab or you want to download it on your local machine, the following code will download the 8k (or 30k if you un-comment the last lines) and unzips them. You need to enter your Kaggle username and key in the specified strings below (simply create a Kaggle account if you don’t have one already!)"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Getting Started",
+        "text": "One thing to note about this dataset is that for each image there are 5 captions. I’ll talk about this later when writing the loss function!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Dataset",
+        "text": "As you can see in the tittle image of this article, we need to encode both images and their describing texts. So, the dataset needs to return both images and texts. Of course we are not going to feed raw text to our text encoder! We will use DistilBERT model (which is smaller than BERT but performs nearly as well as BERT) from HuggingFace library as our text encoder; so, we need to tokenize the sentences (captions) with DistilBERT tokenizer and then feed the token ids (input_ids) and the attention masks to DistilBERT. Therefore, the dataset needs to take care of the tokenization as well. Below you can see the dataset’s code. Below that I’ll explain the most important things that is happening in the code."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Dataset",
+        "text": "A note on config and CFG: I wrote the codes with python scripts and then converted it into a Jupyter Notebook. So, in case of python scripts, config is a normal python file where I put all the hyperparameters and in the case of Jupyter Notebook, its a class defined in the beginning of the notebook to keep all the hyperparameters. Check out the GitHub repo or the notebooks to see all the hyperparameters."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Dataset",
+        "text": "In the __init__ we receive a tokenizer object which is actually a HuggingFace tokinzer; this tokenizer will be loaded when running the model. We are padding and truncating the captions to a specified max_length. In the __getitem__ we will first load an encoded caption which is a dictionary with keys input_ids and attention_mask, make tensors out of its values and after that we will load the corresponding image, transform and augment it (if there is any!) and then we make it a tensor and put it in the dictionary with “image” as the key. Finally we put the raw text of the caption with the key “caption” in the dictionary only for visualization purposes."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Dataset",
+        "text": "I did not use additional data augmentations but you can add them if you want to improve the model’s performance."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Image Encoder",
+        "text": "The image encoder code is straight forward. I’m using PyTorch Image Models library (timm) here which makes a lot of different image models available from ResNets to EfficientNets and many more. Here we will use a ResNet50 as our image encoder. You can easily use torchvision library to use ResNets if you don’t want to install a new library."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Image Encoder",
+        "text": "The code encodes each image to a fixed size vector with the size of the model’s output channels (in case of ResNet50 the vector size will be 2048). This is the output after the nn.AdaptiveAvgPool2d() layer."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Text Encoder",
+        "text": "As I mentioned before, I’ll use DistilBERT as the text encoder. Like its bigger brother BERT, two special tokens will be added to the actual input tokens: CLS and SEP which mark the start and end of a sentence. To grab the whole representation of a sentence (as the related BERT and DistilBERT papers point out) we use the final representations of the CLS token and we hope that this representation captures the overall meaning of the sentence (caption). Thinking it in this way, it is similar to what we did to images and converted them into a fixed size vector."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Text Encoder",
+        "text": "In the case of DistilBERT (and also BERT) the output hidden representation for each token is a vector with size 768. So, the whole caption will be encoded in the CLS token representation whose size is 768."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Projection Head",
+        "text": "I used the Keras code example implementation of projection head to write the following in PyTorch."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Projection Head",
+        "text": "Now that we have encoded both our images and texts into fixed size vectors (2048 for image and 768 for text) we need to bring (project) them into a new world (!) with similar dimensions for both images and texts in order to be able to compare them and push apart the non-relevant image and texts and pull together those that match. So, the following code will bring the 2048 and 768 dimensional vectors into a 256 (projection_dim) dimensional world, where we can compare them:"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Projection Head",
+        "text": "“embedding_dim” is the size of the input vector (2048 for images and 768 for texts) and “projection_dim” is the the size of the output vector which will be 256 for our case. For understanding the details of this part you can refer to the CLIP paper."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "This part is where all the fun happens! I’ll also talk about the loss function here. I translated some of the code from Keras code examples into PyTorch for writing this part. Take a look at the code and then read the explanation below this code block."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "Here we will use the previous modules that we built to implement the main model. The __init__ function is self-explanatory. In the forward function, we first encode the images and texts separately into fixed size vectors (with different dimensionalities). After that, using separate projection modules we project them to that shared world (space) that I talked about previously. Here the encodings will become of similar shape (256 in our case). After that we will compute the loss. Again I recommend reading CLIP paper to get it better but I’ll try my best to explain this part."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "In Linear Algebra, one common way to measure if two vectors are of similar characteristics (they are like each other) is to calculate their dot product (multiplying the matching entries and take the sum of them); if the final number is big, they are alike and if it is small they are not (relatively speaking)!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "Okay! What I just said is the most important thing to have in mind to understand this loss function. Let’s continue. We talked about two vectors, but, what do we have here? We have image_embeddings, a matrix with shape (batch_size, 256) and text_embeddings with shape (batch_size, 256). Easy enough! it means we have two groups of vectors instead of two single vectors. How do we measure how similar two groups of vectors (two matrices) are to each other? Again, with dot product (@ operator in PyTorch does the dot product or matrix multiplication in this case). To be able to multiply these two matrices together, we transpose the second one. Okay, we get a matrix with shape (batch_size, batch_size) which we will call logits. (temperature is equal to 1.0 in our case, so, it does not make a difference. You can play with it and see what difference it makes. Also look at the paper to see why it is here!)."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "I hope you are still with me! If not it’s okay, just review the code and check their shapes. Now that we have our logits, we need targets. I need to say that there is a more straight forward way to obtain targets but I had to do this for our case (I’ll talk about why in a next paragraph)."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "Let’s consider what we hope that this model learns: we want it to learn “similar representations (vectors)” for a given image and the caption describing it. Meaning that either we give it an image or the text describing it, we want it to produce same 256 sized vectors for both."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "So, in the best case scenario, text_embeddings and image_embedding matricies should be the same because they are describing similar things. Let’s think now: if this happens, what would the logits matrix be like? Let’s see with a simple example!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "So logits, in the best case, will be a matrix that if we take its softmax, will have 1.0s in the diagonal (An identity matrix to call it with fancy words!). As the loss function’s job is to make model’s predictions similar to targets (at least in most cases!), we want such a matrix as our target. That’s the reason why we are calculating images_similarity and texts_similarity matrices in the code block above."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "Now that we’ve got our targets matrix, we will use simple cross entropy to calculate the actual loss. I’ve written the full matrix form of cross entropy as a function which you can see in the bottom of the code block. Okay! We are done! Wasn’t it simple?! Alright, you can ignore the next paragraph but if you are curious, there is an important note in that."
+    },
+    {
+        "article_title": "Medium",
+        "section": "CLIP Model",
+        "text": "Here’s why I didn’t use a simpler approach: I need to admit that there’s a simpler way to calculate this loss in PyTorch; by doing this: nn.CrossEntropyLoss()(logits, torch.arange(batch_size)). Why I did not use it here? For 2 reasons. 1- The dataset we are using has multiple captions for a single image; so, there is the possibility that two identical images with their similar captions exist in a batch (it is rare but it can happen). Taking the loss with this easier method will ignore this possibility and the model learns to pull apart two representations (assume them different) that are actually the same. Obviously, we don’t want this to happen so I calculated the whole target matrix in a way that takes care of these edge cases. 2- Doing it the way I did, gave me a better understanding of what is happening in this loss function; so, I thought it would give you a better intuition as well!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Train",
+        "text": "Here’s a handy function to train our model. There’s not much happening here; just loading the batches, feeding them to the model and stepping the optimizer and lr_scheduler."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Train",
+        "text": "There are some more utility functions and classes (like AvgMeter and get_lr) that you can find in the Colab and Kaggle notebooks or in my GitHub repo."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Train",
+        "text": "Okay! We are done with training the model. Now, we need to do inference which in our case will be giving the model a piece of text and want it to retrieve the most relevant images from an unseen validation (or test) set."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Getting Image Embeddings",
+        "text": "In this function, we are loading the model that we saved after training, feeding it images in validation set and returning the image_embeddings with shape (valid_set_size, 256) and the model itself."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "This function does the final task that we wished our model would be capable of: it gets the model, image_embeddings, and a text query. It will display the most relevant images from the validation set! Isn’t it amazing? Let’s see how it performs after all!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "Let’s see some examples! At this point when I saw the outputs, I screamed out of happiness and being shocked that the model is actually learning this relationship between images and texts! The feeling was just incredible."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "This is how we use this function. Aaaannnndddd the results:"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "I was just like: Wow! This model knows something! Of course it is not perfect because there are two dogs in some of the pictures but considering the small training set and short training time, I think it’s wonderful!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "Let’s see some other outputs. The queries are written at the top of each image."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "See! It is also capable of numerating! Compare this to previous one. The model knows the meaning of “two” and brings images that have two dogs in them in contrast to the previous query! At this moment I screamed out of being shocked a second time :)"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "Our outputs from the beginning of the article:"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Finding Matches",
+        "text": "For the next one, there are some mistakes the model is making but overall, it obviously has a good understanding of both texts and images."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Final words",
+        "text": "I hope you have enjoyed this article. Implementing this paper was a really interesting experience for me. I want to thank Khalid Salama for the great Keras code example he provided which inspired me to write something similar in PyTorch."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Final words",
+        "text": "As mentioned in the article, all the codes and results are available in my GitHub repo and also as Jupyter notebooks on Kaggle and Colab."
+    },
+    {
+        "article_title": "Medium",
+        "section": "Written by Moein Shariatnia",
+        "text": "Machine learning engineer and Researcher | Also a medical student!"
+    },
+    {
+        "article_title": "Medium",
+        "section": "Published in TDS Archive",
+        "text": "An archive of data science, data analytics, data engineering, machine learning, and artificial intelligence writing from the former Towards Data Science Medium publication."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Main",
+        "text": "Blog\n\n\nTop Posts\n\n\nAbout\n\n\n\n\nTopics\n\n\nAI\n\n\nCareer Advice\n\n\nComputer Vision\n\n\nData Engineering\n\n\nData Science\n\n\nLanguage Models\n\n\nMachine Learning\n\n\nMLOps\n\n\nNLP\n\n\nProgramming\n\n\nPython\n\n\nSQL\n\n\n\n\nDatasets\n\n\nEvents\n\n\nResources\n\n\nCheat Sheets\n\n\nRecommendations\n\n\nTech Briefs\n\n\n\n\nAdvertise"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Main",
+        "text": "AI\n\n\nCareer Advice\n\n\nComputer Vision\n\n\nData Engineering\n\n\nData Science\n\n\nLanguage Models\n\n\nMachine Learning\n\n\nMLOps\n\n\nNLP\n\n\nProgramming\n\n\nPython\n\n\nSQL"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Main",
+        "text": "Cheat Sheets\n\n\nRecommendations\n\n\nTech Briefs"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "text": "Unlocking the Power of Multimodal Learning: Techniques, Challenges, and Applications."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "text": "Deep learning is a type of intelligence developed to mimic the systems and neurons in the human brain, which play an essential role in the human thinking process."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "text": "This technology utilizes deep neural networks, which are composed of layers of artificial neurons that can analyze and process vast amounts of data, enabling them to learn and improve over time."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "text": "We, humans, rely on our five senses to interpret the world around us. We use our senses of sight, hearing, touch, taste, and smell to gather information about our environment and make sense of it."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "text": "In a similar vein, multimodal learning is an exciting new field of AI that seeks to replicate this ability by combining information from multiple models. By integrating information from diverse sources such as text, image, audio, and video, multimodal models can build a richer and more complete understanding of the underlying data, unlock new insights, and enable a wide range of applications."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "text": "The techniques used in multimodal learning include fusion-based approaches, alignments-based approaches, and late fusion."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Multimodal Models Explained",
+        "text": "In this article, we will explore the fundamentals of multimodal learning, including the different techniques used to fuse information from diverse sources, as well as its many exciting applications, from speech recognition to autonomous cars and beyond."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "What is Multimodal Learning?",
+        "text": "Multimodal learning is a subfield of artificial intelligence that seeks to effectively process and analyze data from multiple modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "What is Multimodal Learning?",
+        "text": "In simple terms, this means combining information from different sources such as text, image, audio, and video to build a more complete and accurate understanding of the underlying data."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "What is Multimodal Learning?",
+        "text": "The concept of multimodal learning has found applications in a wide range of subjects, including speech recognition, autonomous car, and emotion recognition. We’ll talk about them in the following sections."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "What is Multimodal Learning?",
+        "text": "The multimodal learning techniques enable models to process and analyze data from multiple modalities effectively, providing a more complete and accurate understanding of the underlying data."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "What is Multimodal Learning?",
+        "text": "In the next section, we will mention these techniques, but before doing that, let’s talk about combining models."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "What is Multimodal Learning?",
+        "text": "These two concepts might look alike, but you’ll soon discover they aren’t."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Combining Models",
+        "text": "Combining models is a technique in machine learning that involves using multiple models to improve the performance of a single model."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Combining Models",
+        "text": "The idea behind combining models is that one model's strengths can compensate for another's weakness, resulting in a more accurate and robust prediction. Ensemble models, stacking, and bagging are techniques used in combining models."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Ensemble models",
+        "text": "Ensemble models involve combining the outputs of multiple base models to produce a better overall model."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Ensemble models",
+        "text": "One example of an ensemble model is random forests. Random forests are a decision tree algorithm that combines multiple decision trees to improve the model's accuracy. Each decision tree is trained on a different subset of the data, and the final prediction is made by averaging the predictions of all the trees."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Ensemble models",
+        "text": "You can see how to use the random forests algorithm in the scikit-learn library here."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Stacking",
+        "text": "Stacking involves using the outputs of multiple models as inputs to another model."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Stacking",
+        "text": "One real-life example of stacking is in natural language processing, where it can be applied to sentiment analysis."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Stacking",
+        "text": "For instance, the Stanford Sentiment Treebank dataset contains movie reviews with sentiment labels ranging from very negative to very positive. In this case, multiple models such as random forest, Support Vector Machines (SVM), and Naive Bayes can be trained to predict the sentiment of the reviews."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Stacking",
+        "text": "The predictions of these models can then be combined using a meta-model such as logistic regression or neural network, which is trained on the outputs of the base models to make the final prediction."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Stacking",
+        "text": "Stacking can improve the accuracy of sentiment prediction and make sentiment analysis more robust."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Bagging",
+        "text": "Bagging is another way of creating ensembles, where several base models are trained on different subsets of data, and their predictions are averaged to make a final decision."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Bagging",
+        "text": "One example of bagging is the bootstrap aggregating method, where multiple models are trained on different subsets of the training data. The final prediction is made by averaging the predictions of all the models."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Bagging",
+        "text": "An example of bagging in real life is in finance. The S&P 500 dataset contains historical data on the stock prices of the 500 largest publicly traded companies in the United States between 2012 and 2018."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Bagging",
+        "text": "Bagging can be used in this dataset by training multiple models in scikit-learn, such as random forests and gradient boosting, to predict the companies' stock prices."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Bagging",
+        "text": "Each model is trained on a different subset of the training data, and their predictions are averaged to make the final prediction. The use of bagging can improve the accuracy of the stock price prediction and make the financial analysis more robust."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Difference Between Combining Models & Multimodal Learning",
+        "text": "In combining models, the models are trained independently, and the final prediction is made by combining the outputs of these models using techniques such as ensemble models, stacking, or bagging."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Difference Between Combining Models & Multimodal Learning",
+        "text": "Combining models is particularly useful when the individual models have complementary strengths and weaknesses, as the combination can lead to a more accurate and robust prediction."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Difference Between Combining Models & Multimodal Learning",
+        "text": "In multimodal learning, the goal is to combine information from different modalities to perform a prediction task. This can involve using techniques such as the fusion-based approach, alignment-based approach, or late fusion to create a high-dimensional representation that captures the semantic information of the data from each modality."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Difference Between Combining Models & Multimodal Learning",
+        "text": "Multimodal learning is particularly useful when different modalities provide complementary information that can improve the accuracy of the prediction."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Difference Between Combining Models & Multimodal Learning",
+        "text": "The main difference between combining models and multimodal learning is that combining models involve using multiple models to improve the performance of a single model. In contrast, multimodal learning involves learning from and combining information from multiple modalities such as image, text, and audio to perform a prediction test."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Difference Between Combining Models & Multimodal Learning",
+        "text": "Now, let’s look at multimodal learning techniques."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Fusion-Based Approach",
+        "text": "The fusion-based approach involves encoding the different modalities into a common representation space, where the representations are fused to create a single modality-invariant representation that captures the semantic information from all modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Fusion-Based Approach",
+        "text": "This approach can be further divided into early fusion and mid-fusion techniques, depending on when the fusion occurs."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "A typical example of a fusion-based approach is an image and text captioning."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "It’s the fusion-based approach because the image's visual features and the text's semantic information are encoded into a common representation space and then fused to generate a single modality-invariant representation that captures the semantic information from both modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "Specifically, the visual features of the image are extracted using a convolutional neural network (CNN), and the semantic information of the text is captured using a recurrent neural network (RNN)."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "These two modalities are then encoded into a common representation space. The visual and textual features are fused using concatenation or element-wise multiplication techniques to create a single modality-invariant representation."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "This final representation can then be used to generate a caption for the image."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "One open-source dataset that can be used to perform image and text captioning is the Flickr30k dataset, which contains 31,000 images along with five captions per image. This dataset contains images of various everyday scenes, with each image annotated by multiple people to provide diverse captions."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "Source: https://paperswithcode.com/dataset/flickr30k-cna"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Text Captioning",
+        "text": "The Flickr30k dataset can be used to apply the fusion-based approach for image and text captioning by extracting visual features from pre-trained CNNs and using techniques such as word embeddings or bag-of-words representations for textual features. The resulting fused representation can be used to generate more accurate and informative captions."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Alignment-Based Approach",
+        "text": "This approach involves aligning the different modalities so that they can be compared directly."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Alignment-Based Approach",
+        "text": "The goal is to create modality-invariant representations that can be compared across modalities. This approach is advantageous when the modalities share a direct relationship, such as in audio-visual speech recognition."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Sign Language Recognition",
+        "text": "One example of an alignment-based approach is in the task of sign language recognition."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Sign Language Recognition",
+        "text": "This use involves the alignment-based approach because it requires the model to align the temporal information of both visual (video frames) and audio (audio waveform) modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Sign Language Recognition",
+        "text": "The task is for the model to recognize sign language gestures and translate them into text. The gestures are captured using a video camera, and the corresponding audio and the two modalities must be aligned to recognize the gestures accurately. This involves identifying the temporal alignment between the video frames and the audio waveform to recognize the gestures and the corresponding spoken words."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Sign Language Recognition",
+        "text": "One open-source dataset for sign language recognition is the RWTH-PHOENIX-Weather 2014T dataset which contains video recordings of German Sign Language (DGS) from various signers. The dataset includes both visual and audio modalities, making it suitable for multimodal learning tasks that require alignment-based approaches."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Late Fusion",
+        "text": "This approach involves combining the predictions from models trained on each modality separately. The individual predictions are then combined to create a final prediction. This approach is particularly useful when the modalities are not directly related, or the individual modalities provide complementary information."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "A real-life example of late fusion is emotion recognition in music. In this task, the model must recognize the emotional content of a piece of music using both the audio features and the lyrics."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "The late fusion approach is applied in this example because it combines the predictions from models trained on separate modalities (audio features and lyrics) to create a final prediction."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "The individual models are trained separately on each modality, and the predictions are combined at a later stage.Therefore, late fusion."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "The audio features can be extracted using techniques such as Mel-frequency cepstral coefficients (MFCCs), while the lyrics can be encoded using techniques such as bag-of-words or word embeddings. Models can be trained separately on each modality, and the predictions can be combined using late fusion to generate a final prediction."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "The DEAM dataset was designed to support research on music emotion recognition and analysis, and it includes both audio features and lyrics for a collection of over 2,000 songs. The audio features include various descriptors such as MFCCs, spectral contrast, and rhythm features, while the lyrics are represented using bag-of-words and word embedding techniques."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "The late fusion approach can be applied to the DEAM dataset by combining the predictions from separate models trained on each modality (audio and lyrics)."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "Source: DEAM Dataset - Emotional Analysis in Music"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "For example, you can train a separate machine learning model to predict the emotional content of each song using audio features, such as MFCCs and spectral contrast."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "Another model can be trained to predict the emotional content of each song using the lyrics, represented using techniques such as bag-of-words or word embeddings."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Emotion Recognition",
+        "text": "After training the individual models, the predictions from each model can be combined using the late fusion approach to generate a final prediction."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Representation",
+        "text": "Multimodal data can come in different modalities, such as text and audio. Combining them in a way that preserves their individual characteristics while still capturing their relationships can be challenging."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Representation",
+        "text": "This can lead to issues such as the model failing to generalize well, being biased towards one modality, or not effectively capturing the joint information."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Representation",
+        "text": "To solve representation problems in multimodal learning, several strategies can be employed:"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Representation",
+        "text": "Joint representation: As mentioned earlier, this approach involves encoding both modalities into a shared high-dimensional space. Techniques like deep learning-based fusion methods can be used to learn optimal joint representations."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Representation",
+        "text": "Coordinated representation: Instead of fusing the modalities directly, this approach maintains separate encodings for each modality but ensures that their representations are related and convey the same meaning. Alignment or attention mechanisms can be used to achieve this coordination."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Image-Caption Pairs",
+        "text": "The MS COCO dataset is widely used in computer vision and natural language processing research, containing many images with objects in various contexts, along with multiple textual captions describing the content of the images."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Image-Caption Pairs",
+        "text": "When working with the MS COCO dataset, two main strategies for handling representation challenges are joint representation and coordinated representation."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Image-Caption Pairs",
+        "text": "Joint representation: By combining the information from both modalities, the model can understand their combined meaning. For instance, you can use a deep learning model with layers designed to process and merge features from image and text data. This results in a joint representation that captures the relationship between the image and caption."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Image-Caption Pairs",
+        "text": "Coordinated representation: In this approach, the image and caption are encoded separately, but their representations are related and convey the same meaning. Instead of directly fusing the modalities, the model maintains separate encodings for each modality while ensuring they are meaningfully associated."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Image-Caption Pairs",
+        "text": "Both joint and coordinated representation strategies can be employed when working with the MS COCO dataset to effectively handle the challenges of multimodal learning and create models that can process and understand the relationships between visual and textual information."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Fusion",
+        "text": "Fusion is a technique used in multimodal learning to combine information from different data modalities, such as text, images, and audio, to create a more comprehensive understanding of a particular situation or context. The fusion process helps models make better predictions and decisions based on the combined information instead of relying on a single modality."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Fusion",
+        "text": "One challenge in multimodal learning is determining the best way to fuse the different modalities. Different fusion techniques may be more effective than others for specific tasks or situations, and finding the right one can be difficult."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Movie Rating",
+        "text": "A real-life example of fusion in multimodal learning is a movie recommendation system. In this case, the system might use text data (movie descriptions, reviews, or user profiles), audio data (soundtracks, dialogue), and visual data (movie posters, video clips) to generate personalized recommendations for users."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Movie Rating",
+        "text": "The fusion process combines these different sources of information to create a more accurate and meaningful understanding of the user's preferences and interests, leading to better movie suggestions."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Movie Rating",
+        "text": "One real-life dataset suitable for developing a movie recommendation system with fusion is the MovieLens dataset. MovieLens is a collection of movie ratings and metadata, including user-generated tags, collected by the GroupLens Research project at the University of Minnesota. The dataset contains information about movies, such as titles, genres, user ratings, and user profiles."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Movie Rating",
+        "text": "To create a multimodal movie recommendation system using the MovieLens dataset, you could combine the textual information (movie titles, genres, and tags) with additional visual data (movie posters) and audio data (soundtracks, dialogue). You can obtain movie posters and audio data from other sources, such as IMDB or TMDB."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "How Fusion Might Be a Challenge?",
+        "text": "Fusion might be challenging when applying multimodal learning to this dataset because you need to determine the most effective way to combine the different modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "How Fusion Might Be a Challenge?",
+        "text": "For example, you need to find the right balance between the importance of textual data (genres, tags), visual data (posters), and audio data (soundtracks, dialogue) for the recommendation task."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "How Fusion Might Be a Challenge?",
+        "text": "Additionally, some movies may have missing or incomplete data, such as lacking posters or audio samples."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "How Fusion Might Be a Challenge?",
+        "text": "In this case, the recommendation system should be robust enough to handle missing data and still provide accurate recommendations based on the available information."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "How Fusion Might Be a Challenge?",
+        "text": "In summary, using the MovieLens dataset, along with additional visual and audio data, you can develop a multimodal movie recommendation system that leverages fusion techniques."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "How Fusion Might Be a Challenge?",
+        "text": "However, challenges may arise when determining the most effective fusion method and handling missing or incomplete data."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Alignment",
+        "text": "Alignment is a crucial task in applications such as audio-visual speech recognition. In this task, audio and visual modalities must be aligned to recognize speech accurately."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Alignment",
+        "text": "Researchers have used alignment methods such as the hidden Markov model and dynamic time warping to achieve this synchronization."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Alignment",
+        "text": "For example, the hidden Markov model can be used to model the relationship between the audio and visual modalities and to estimate the alignment between the audio waveform and the video frames. Dynamic time warping can be used to align the data sequences by stretching or compressing them in time so that they match more closely."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Audio-Visual Speech Recognition",
+        "text": "By aligning the audio and visual data in the GRID Corpus dataset, researchers can create coordinated representations that capture the relationships between the modalities and then use these representations to recognize speech accurately using both modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Audio-Visual Speech Recognition",
+        "text": "The GRID Corpus dataset contains audio-visual recordings of speakers producing sentences in English. Each recording includes the audio waveform and the video of the speaker's face, which captures the movement of the lips and other facial features. The dataset is widely used for research in audio-visual speech recognition, where the goal is to recognize speech accurately using audio and visual modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Translation",
+        "text": "The translation is a common multimodal challenge where different modalities of data, such as text and images, must be aligned to create a coherent representation. One example of such a challenge is the task of image captioning, where an image needs to be described in natural language."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Translation",
+        "text": "In this task, a model needs to be able to recognize not only the objects and context in an image but also generate a natural language description that accurately conveys the meaning of the image."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Translation",
+        "text": "This requires aligning the visual and textual modalities to create coordinated representations that capture the relationships between them."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Dall-E",
+        "text": "An oil painting of pandas meditating in Tibet"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Dall-E",
+        "text": "One recent example of a model that can perform multimodal translation is DALL-E2. DALL-E2 is a neural network model developed by OpenAI that can generate high-quality images from textual descriptions. It can also generate textual descriptions from images, effectively translating between the visual and textual modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Dall-E",
+        "text": "DALL-E2 achieves this by learning a joint representation space that captures the relationships between the visual and textual modalities."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Dall-E",
+        "text": "The model is trained on a large dataset of the image-caption pairs and learns to associate images with their corresponding captions. It can then generate images from textual descriptions by sampling from the learned representation space and generate textual descriptions from images by decoding the learned representation."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Dall-E",
+        "text": "Overall, multimodal translation is a significant challenge that requires aligning different modalities of data to create coordinated representations. Models like DALL-E2 can perform this task by learning joint representation spaces that capture the relationships between the visual and textual modalities and can be applied to tasks such as image captioning and visual question answering."
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Dall-E",
+        "text": "By subscribing you accept KDnuggets Privacy Policy"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Latest Posts",
+        "text": "12 Python Libraries You Need to Try by Year End\n\nForget LLMs: Next-Concept Modeling Could Change AI Forever\n\n5 Useful Python Scripts to Automate Your Local LLM Workflows with Ollama\n\nMeet Laya: A Fast, Open-Source TypeSafe Jev Alternative That Runs Without a GPU\n\n10 AI DevTools You’ll Wish You Discovered Earlier\n\nCan Your Model Admit When It’s Unsure? A Guide to Conformal Prediction"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Top Posts",
+        "text": "5 Useful Python Scripts for Building Your First AI Agent\n\n\n5 Useful Python Scripts to Automate Your Local LLM Workflows with Ollama\n\n\nFrameworks That Will Define Agentic AI Development in 2027\n\n\n7 Best Rust Packages for Building AI Agents in 2026\n\n\n10 GitHub Repositories to Master SQL for Data Science\n\n\n10 AI DevTools You’ll Wish You Discovered Earlier\n\n\n10 GitHub Repositories to Master AI Decision Models\n\n\nForget LLMs: Next-Concept Modeling Could Change AI Forever\n\n\nAgentic System Design: A Self-Study Roadmap\n\n\nBuilding Your First AI Agent in Python with the OpenAI Agents SDK"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Top Posts",
+        "text": "By subscribing you accept KDnuggets Privacy Policy"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Top Posts",
+        "text": "By subscribing you accept KDnuggets Privacy Policy"
+    },
+    {
+        "article_title": "Multimodal Models Explained - KDnuggets",
+        "section": "Top Posts",
+        "text": "By subscribing you accept KDnuggets Privacy Policy"
+    }
+]
